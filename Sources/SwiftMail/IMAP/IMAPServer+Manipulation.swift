@@ -61,6 +61,10 @@ extension IMAPServer {
             let useTargetedUIDExpunge = T.self == UID.self
                 && capabilities.containsUIDPlusCapability
 
+            if case .unadvertised = fallback {
+                return try await executeMove(messages: identifierSet, to: destinationMailbox)
+            }
+
             if case .disabled = fallback {
                 guard capabilities.containsMoveCapability else {
                     throw IMAPError.commandNotSupported("MOVE command not supported by server")

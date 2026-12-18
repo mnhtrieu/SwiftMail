@@ -82,6 +82,28 @@ import Testing
             }
         }
 
+        @Test("Unadvertised policy sends MOVE without the capability and never falls back")
+        func unadvertisedSendsMoveWithoutCapability() async throws {
+            // This test server, like a server that truly lacks MOVE, answers BAD; what matters
+            // is that the command went out and nothing else followed it.
+            try await withServer(capabilities: ["IMAP4rev1", "AUTH=PLAIN", "UIDPLUS"]) { server, testServer in
+                #expect(await server.supportsMove == false)
+                await #expect(throws: IMAPError.self) {
+                    try await server.move(
+                        messages: UIDSet(UID(1)), to: "Archive", fallback: .unadvertised)
+                }
+
+                let named = try await server.connection(named: "unadvertised-move")
+                _ = try await named.selectMailbox("INBOX")
+                await #expect(throws: IMAPError.self) {
+                    try await named.move(
+                        messages: UIDSet(UID(1)), to: "Archive", fallback: .unadvertised)
+                }
+
+                assertOnlyMovesWereEmitted(testServer.commandLog, count: 2)
+            }
+        }
+
         @Test(
             "Parser-produced MOVE spellings work on server and named connection",
             arguments: ["MOVE", "move", "MoVe"]
